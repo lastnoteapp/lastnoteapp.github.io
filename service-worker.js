@@ -7,12 +7,13 @@
  * A new version waits until every tab of the old one is closed. Taking over at
  * once would throw away files that an open tab has yet to ask for.
  */
-const VERSION = '6f3262a2b07e';
-const FILES = ["/","/manifest.webmanifest","/icons/apple-touch-icon.png","/icons/favicon-32.png","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-maskable-512.png","/assets/index-D696Rvz2.css","/assets/index-DwjeLXZo.js","/assets/RichTextEditor-CFPTQPIQ.js","/assets/MarkdownElement-ChlcoZMa.js"];
+const VERSION = 'fd37f0fcf982';
+const FILES = ["/","/manifest.webmanifest","/icons/apple-touch-icon.png","/icons/favicon-32.png","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-maskable-512.png","/assets/index-DV83apOv.css","/assets/index-DnFcxjit.js","/assets/RichTextEditor-BJr6eo-k.js","/assets/MarkdownElement-BJp-Zm-C.js","/assets/links-jbRa0nVk.js"];
 const CACHE = `lastnote-${VERSION}`;
 
+// Past what the browser itself still has: that may be the page of the version before, which asks for files that are gone.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (event) => {
