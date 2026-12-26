@@ -7,8 +7,8 @@
  * A new version waits until every tab of the old one is closed. Taking over at
  * once would throw away files that an open tab has yet to ask for.
  */
-const VERSION = '93c343330a0b';
-const FILES = ["/","/manifest.webmanifest","/icons/apple-touch-icon.png","/icons/favicon-32.png","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-maskable-512.png","/assets/index-DV83apOv.css","/assets/index-C-Laa-vC.js","/assets/RichTextEditor-DbBDCDWo.js","/assets/MarkdownElement-i3tgLlhA.js","/assets/links-jbRa0nVk.js"];
+const VERSION = 'fd14a3f74724';
+const FILES = ["/","/manifest.webmanifest","/icons/apple-touch-icon.png","/icons/favicon-32.png","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-maskable-512.png","/assets/index-C2NDZYYO.css","/assets/index-CGZMyDDY.js","/assets/RichTextEditor-CEzzGNkh.js","/assets/MarkdownElement-BkgANTam.js","/assets/links-jbRa0nVk.js"];
 const CACHE = `lastnote-${VERSION}`;
 
 // Past what the browser itself still has: that may be the page of the version before, which asks for files that are gone.
