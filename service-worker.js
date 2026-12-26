@@ -1,24 +1,45 @@
 /**
- * Opens the app with no network.
+ * Opens the app with no network, and brings the next version of it.
  *
  * The notes are in IndexedDB already; this keeps the program itself. The build
- * fills in the two values below: every file of this version, and its name.
+ * fills in the two values below: the name of this version, and every file of it
+ * with what has to be in it.
  *
- * A new version waits until every tab of the old one is closed. Taking over at
- * once would throw away files that an open tab has yet to ask for.
+ * A new version takes over as soon as all of it is here. That changes nothing
+ * for a tab that is open: it goes on with its own files, which are kept for as
+ * long as it is. When to load the new one is up to each tab, see `src/refresh`.
  */
-const VERSION = 'fd14a3f74724';
-const FILES = ["/","/manifest.webmanifest","/icons/apple-touch-icon.png","/icons/favicon-32.png","/icons/icon-192.png","/icons/icon-512.png","/icons/icon-maskable-512.png","/assets/index-C2NDZYYO.css","/assets/index-CGZMyDDY.js","/assets/RichTextEditor-CEzzGNkh.js","/assets/MarkdownElement-BkgANTam.js","/assets/links-jbRa0nVk.js"];
+const VERSION = '189c9725eef1';
+const FILES = {"/":"sha256-BqnsqKSdWHIW2XoTLO8PwgI65XEQ1FimsV8P/H6qlnw=","/assets/AdminPages-CvaftKGZ.js":"sha256-laWnNUQdXTCbjWHB7w76m/pCPxS72dVnbERiC9BsiO0=","/assets/MarkdownElement-B-lWcHQA.js":"sha256-nSywhoNWlYLxcQ0+xNIT+gv7/IMORYcFrnXLKi+1Hfg=","/assets/RichTextEditor-2-pDpwEf.js":"sha256-xCkGqX4eYJmbU7KbtR25oNUFbb2c0jUQm6VB/Ms3RJM=","/assets/index-22CBB0t0.css":"sha256-I8Ax37IRDyisvf6KQp2API2B7mZ3L4MtiLE+Gu2A3Gs=","/assets/index-CiJ-nZva.js":"sha256-olmor5NZiic1zy8ZfnnPnl41Hd1VCxBu0TDI/6iPPD4=","/assets/links-jbRa0nVk.js":"sha256-YtE3ivnyOCB8shL+SIMSop1AQeZe4KoEjBZynAaGun4=","/icons/apple-touch-icon.png":"sha256-OpGk0DDCySIkBU7ID3rz8i8Y5N2f7S8jlTjhU+R0lKk=","/icons/favicon-32.png":"sha256-dbLkaPutDLpXNR4UgfiuLdh5QJ/mzdbr+n748lmvJm4=","/icons/icon-192.png":"sha256-jFWS/fuc/MorfoKEHYhPURYNkvoqib4L5e2ljtS4w3E=","/icons/icon-512.png":"sha256-4Rog9+EZrO/qNGyw8y7LpRE9xknyVqSpy99Wn+JTCfs=","/icons/icon-maskable-512.png":"sha256-ZvnqtkQJtsdMIxFpUdh35bEi3hRbVmhSYbM2Qr73Bf8=","/manifest.webmanifest":"sha256-PJkhcQPfgLpbWtGb7rp8WksJEMKSFvw0B0bPKDOEwrM="};
 const CACHE = `lastnote-${VERSION}`;
+/** For a tab to say which version it is. One that is asleep says nothing. */
+const ANSWER_MS = 3000;
 
-// Past what the browser itself still has: that may be the page of the version before, which asks for files that are gone.
+// Past what the browser itself still has, and only what belongs to this version. If one file is wrong or
+// missing, as it is while a version is being published, there is no new version yet.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
+  const files = Object.entries(FILES).map(([file, integrity]) => new Request(file, { cache: 'reload', integrity }));
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(files))
+      .then(() => self.skipWaiting()),
+  );
 });
 
+const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
 self.addEventListener('activate', (event) => {
-  const old = (names) => names.filter((name) => name.startsWith('lastnote-') && name !== CACHE);
-  event.waitUntil(caches.keys().then((names) => Promise.all(old(names).map((name) => caches.delete(name)))));
+  const tell = async () => {
+    await self.clients.claim();
+    for (const client of await windows()) client.postMessage({ version: VERSION });
+  };
+  event.waitUntil(tell());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'version?') event.source.postMessage({ version: VERSION });
+  if (event.data === 'tidy') event.waitUntil(tidy());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -27,6 +48,34 @@ self.addEventListener('fetch', (event) => {
   // Everything to do with sync goes to the network, or fails there: the app
   // knows what to do offline, and an old answer would be a wrong one.
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  const path = request.mode === 'navigate' ? '/' : url.pathname;
-  event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(path)) ?? fetch(request)));
+  event.respondWith(answer(request, request.mode === 'navigate' ? '/' : url.pathname));
 });
+
+async function answer(request, path) {
+  const own = await (await caches.open(CACHE)).match(path);
+  if (own !== undefined) return own;
+  // A tab of the version before asks for what only that one had.
+  const older = path === '/' ? undefined : await caches.match(path);
+  return older ?? fetch(request);
+}
+
+const versionOf = (client) =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => resolve(data);
+    setTimeout(() => resolve(null), ANSWER_MS);
+    client.postMessage('version?', [port2]);
+  });
+
+/** Throw away the versions that no tab is on. If one does not say, it may be on any of them. */
+async function tidy() {
+  const names = (await caches.keys()).filter((name) => name.startsWith('lastnote-') && name !== CACHE);
+  const isLast = () => {
+    const { installing, waiting } = self.registration;
+    return installing === null && waiting === null && self.serviceWorker?.state !== 'redundant';
+  };
+  if (names.length === 0 || !isLast()) return;
+  const inUse = await Promise.all((await windows()).map(versionOf));
+  if (inUse.includes(null) || !isLast()) return;
+  await Promise.all(names.filter((name) => !inUse.includes(name.slice('lastnote-'.length))).map((name) => caches.delete(name)));
+}
