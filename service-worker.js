@@ -9,8 +9,8 @@
  * for a tab that is open: it goes on with its own files, which are kept for as
  * long as it is. When to load the new one is up to each tab, see `src/refresh`.
  */
-const VERSION = 'b7c0b5069f7a';
-const FILES = {"/":"sha256-IIlgMV7mBFJAQX2+yLKakH//TclVDhB1YYvfzxV9vDA=","/assets/AdminPages-C3gJUrJY.js":"sha256-x5YJuU8lJdvpy6fLYsINxyUAtiNi4f/t94kZRpVSTjQ=","/assets/MarkdownElement-D2m7AaAW.js":"sha256-Pg+zP+snYUPnw8R/uRJHpylpocXhJkcHOBbZAANYw+g=","/assets/RichTextEditor-XBkkQfGt.js":"sha256-j0Ej6QpCVBYA+QyqsXvvm+byahilgr/DVbCfA1PaqwQ=","/assets/index-B2ZhcrEJ.js":"sha256-SDCcsHnnyqnT0Y/i3e+QL9U8DhSXMhl8kROHpaiMLTs=","/assets/index-C3RN4UqP.css":"sha256-fjRTs7rYBeOwnqdnN2U6lhO6G6kxjYLnd6VaoAlCgtw=","/assets/links-jbRa0nVk.js":"sha256-YtE3ivnyOCB8shL+SIMSop1AQeZe4KoEjBZynAaGun4=","/icons/apple-touch-icon.png":"sha256-OpGk0DDCySIkBU7ID3rz8i8Y5N2f7S8jlTjhU+R0lKk=","/icons/favicon-32.png":"sha256-dbLkaPutDLpXNR4UgfiuLdh5QJ/mzdbr+n748lmvJm4=","/icons/icon-192.png":"sha256-jFWS/fuc/MorfoKEHYhPURYNkvoqib4L5e2ljtS4w3E=","/icons/icon-512.png":"sha256-4Rog9+EZrO/qNGyw8y7LpRE9xknyVqSpy99Wn+JTCfs=","/icons/icon-maskable-512.png":"sha256-ZvnqtkQJtsdMIxFpUdh35bEi3hRbVmhSYbM2Qr73Bf8=","/manifest.webmanifest":"sha256-PJkhcQPfgLpbWtGb7rp8WksJEMKSFvw0B0bPKDOEwrM="};
+const VERSION = '3ac73a1834c1';
+const FILES = {"/":"sha256-H2sOl7nxFPTkKgHcCpKcJ3oOC+zQApxTw7c5sa9rgmw=","/assets/AdminPages-0FlQmbiO.js":"sha256-ybue6HKo6lsFz56M7eYjOc6Hdwv0keKbdI9avu/3z/Y=","/assets/MarkdownElement-CUTlHF0r.js":"sha256-EGzTmv+sTuA0koC0Bft9Ff53YJgmDEIvIK4cLRKSuEU=","/assets/RichTextEditor-ndaaGQb7.js":"sha256-MXNdT7/gmHva2N/0WdHgEVHtN+E4CC6hhvM9di6dyAE=","/assets/index-266EvhpB.js":"sha256-LwJJTni/LmDS/k4Ixdb9iYcMbRJrTOr2OxVnWH5ms2c=","/assets/index-C9XRUejr.css":"sha256-sg9ZHes5CzwNgu/NIxfJvb5LOPOCkGEjexhUhPm9FT8=","/assets/links-jbRa0nVk.js":"sha256-YtE3ivnyOCB8shL+SIMSop1AQeZe4KoEjBZynAaGun4=","/icons/apple-touch-icon.png":"sha256-OpGk0DDCySIkBU7ID3rz8i8Y5N2f7S8jlTjhU+R0lKk=","/icons/favicon-32.png":"sha256-dbLkaPutDLpXNR4UgfiuLdh5QJ/mzdbr+n748lmvJm4=","/icons/icon-192.png":"sha256-jFWS/fuc/MorfoKEHYhPURYNkvoqib4L5e2ljtS4w3E=","/icons/icon-512.png":"sha256-4Rog9+EZrO/qNGyw8y7LpRE9xknyVqSpy99Wn+JTCfs=","/icons/icon-maskable-512.png":"sha256-ZvnqtkQJtsdMIxFpUdh35bEi3hRbVmhSYbM2Qr73Bf8=","/manifest.webmanifest":"sha256-PJkhcQPfgLpbWtGb7rp8WksJEMKSFvw0B0bPKDOEwrM="};
 const CACHE = `lastnote-${VERSION}`;
 /** For a tab to say which version it is. One that is asleep says nothing. */
 const ANSWER_MS = 3000;
@@ -40,6 +40,29 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data === 'version?') event.source.postMessage({ version: VERSION });
   if (event.data === 'tidy') event.waitUntil(tidy());
+});
+
+// A browser that gets something and shows nothing takes the permission away, so there is always something to show.
+self.addEventListener('push', (event) => {
+  const { title, body, tag } = messageIn(event.data);
+  event.waitUntil(self.registration.showNotification(title, { body, tag, icon: '/icons/icon-192.png' }));
+});
+
+function messageIn(data) {
+  try {
+    return { title: 'LastNote', ...data.json() };
+  } catch {
+    return { title: 'LastNote' };
+  }
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const show = async () => {
+    const [open] = await windows();
+    return open === undefined ? self.clients.openWindow('/') : open.focus();
+  };
+  event.waitUntil(show());
 });
 
 self.addEventListener('fetch', (event) => {
